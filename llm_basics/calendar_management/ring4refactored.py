@@ -89,5 +89,7 @@ if __name__ == "__main__":
 
         response = call_claude(messages, tools=tools, system = SYSTEM)
 
-    final_text = next(block for block in response.content if block.type == "text")
-    print(final_text.text)
+    if response.stop_reason == "tool_use":
+        print(f"Stopped after {turns} turns. The task may be incomplete.")
+    else:
+        print("".join(b.text for b in response.content if b.type == "text"))
