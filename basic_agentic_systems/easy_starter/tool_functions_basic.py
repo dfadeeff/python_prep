@@ -10,14 +10,19 @@ def get_weather(location, unit="celsius"):
     if not geo.get("results"):
         raise ValueError(f"City not found: {location}")
     place = geo["results"][0]
+
+    wind_unit = "mph" if unit == "fahrenheit" else "kmh"
+
     w = requests.get("https://api.open-meteo.com/v1/forecast",
                      params={"latitude": place["latitude"], "longitude": place["longitude"],
                              "current": "temperature_2m,wind_speed_10m",
-                             "temperature_unit": unit}, timeout=10).json()
+                             "temperature_unit": unit,
+                             "wind_speed_unit": wind_unit}, timeout=10).json()
     return {"location": f"{place['name']}, {place.get('country', '')}",
             "temperature": w["current"]["temperature_2m"],
-            "unit": unit,
-            "wind_kmh": w["current"]["wind_speed_10m"]}
+            "temperature_unit": unit,
+            "wind_speed": w["current"]["wind_speed_10m"],
+            "wind_unit": wind_unit}
 
 
 def get_time(timezone):
