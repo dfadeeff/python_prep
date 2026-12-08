@@ -104,6 +104,8 @@ def run_agent(question):
             model=MODEL, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages
         )
 
+    if response.stop_reason == "tool_use":
+        return f"(Stopped after {turns} rounds; the task may be incomplete.)"
     return "".join(b.text for b in response.content if b.type == "text")
 
 
