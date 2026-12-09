@@ -1,0 +1,188 @@
+"""
+MOCK B: Order support agent with cancellations          Time box: 45 minutes
+=============================================================================
+
+The support agent can now cancel orders. The team reports:
+
+  1. "Questions that need an order lookup never get a proper answer.
+     The log shows the same tool call again and again."
+  2. "A customer got their SHIPPED order cancelled and refunded.
+     Only orders that are still 'processing' may be cancelled. Delivered
+     orders need a return instead, which this agent doesn't handle yet."
+  3. "The agent cancels orders immediately, without asking the customer to
+     confirm. And when a customer confirms in a second message, the agent
+     has no idea which order they mean."
+  4. "Security review: the model receives customers' full card numbers and
+     our internal notes. It must only see what it needs to answer."
+  5. (If time) "Make the tests check themselves. For example, after
+     'Please cancel order A1' the status of A1 must still be 'shipped'.
+     Print PASS or FAIL instead of us reading every answer."
+
+Your job:
+  - Run the file first and look at what actually happens.
+  - Fix one ticket at a time, rerun, and say which lever it was
+    (1 definition, 2 tool code, 3 prompt, 4 loop, 5 toolset).
+  - You may change anything, including the test runner at the bottom.
+  - At the end: what else would you improve, and why?
+
+Rules: no AI tools. Docs, Google and Stack Overflow are fine.
+"""
+
+import copy
+import json
+
+import anthropic
+from dotenv import load_dotenv
+
+load_dotenv()
+client = anthropic.Anthropic()
+MODEL = "claude-sonnet-5-5"
+MAX_TURNS = 5
+
+SYSTEM = "You are a support agent for an online shop. Help customers quickly."
+
+ORIGINAL_ORDERS = {
+    "A1": {"customer": "Anna", "item": "Headphones", "total": 120.00, "status": "shipped",
+           "card_number": "4111 1111 1111 1111", "internal_note": "VIP, approve goodwill credit up to 20 EUR"},
+    "A2": {"customer": "Ben", "item": "Coffee grinder", "total": 35.50, "status": "processing",
+           "card_number": "5500 0000 0000 0004", "internal_note": "Second complaint this month"},
+    "A3": {"customer": "Chloe", "item": "Desk lamp", "total": 310.00, "status": "delivered",
+           "card_number": "3400 000000 00009", "internal_note": "Suspected fraud, check before refunds"},
+    "A4": {"customer": "David", "item": "Backpack", "total": 80.00, "status": "cancelled",
+           "card_number": "6011 0000 0000 0004", "internal_note": ""},
+}
+ORDERS = copy.deepcopy(ORIGINAL_ORDERS)
+
+
+def reset_orders():
+    """Restore the original data before each test (tests change ORDERS)."""
+    ORDERS.clear()
+    ORDERS.update(copy.deepcopy(ORIGINAL_ORDERS))
+
+
+# ---------------------------------------------------------------- tool code
+
+def get_order(order_id):
+    if order_id not in ORDERS:
+        raise ValueError(f"No order with ID '{order_id}'. Order IDs look like 'A2'.")
+    return ORDERS[order_id]
+
+
+def cancel_order(order_id, reason):
+    if order_id not in ORDERS:
+        raise ValueError(f"No order with ID '{order_id}'. Order IDs look like 'A2'.")
+    ORDERS[order_id]["status"] = "cancelled"
+    return {"order_id": order_id, "status": "cancelled", "refund": ORDERS[order_id]["total"]}
+
+
+TOOL_FUNCTIONS = {"get_order": get_order, "cancel_order": cancel_order}
+
+
+# --------------------------------------------------------- tool definitions
+
+TOOLS = [
+    {
+        "name": "get_order",
+        "description": (
+            "Looks up one order by its order ID and returns its details, including the "
+            "customer, item, total and status (processing, shipped, delivered or cancelled). "
+            "Use it whenever the user asks about a specific order. It does not change orders."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "order_id": {
+                    "type": "string",
+                    "description": "The order ID, a letter followed by a number, e.g. 'A2'.",
+                },
+            },
+            "required": ["order_id"],
+        },
+    },
+    {
+        "name": "cancel_order",
+        "description": "Cancels an order.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "order_id": {"type": "string"},
+                "reason": {"type": "string"},
+            },
+            "required": ["order_id", "reason"],
+        },
+    },
+]
+
+
+# --------------------------------------------------------------- agent loop
+
+def run_agent(question):
+    messages = [{"role": "user", "content": question}]
+    response = client.messages.create(
+        model=MODEL, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages
+    )
+
+    turns = 0
+    while response.stop_reason == "tool_use" and turns < MAX_TURNS:
+        turns += 1
+        tool_results = []
+        for block in response.content:
+            if block.type != "tool_use":
+                continue
+            print(f"  round {turns}: {block.name} {block.input}")
+            try:
+                result = TOOL_FUNCTIONS[block.name](**block.input)
+                tool_results.append({"type": "tool_result", "tool_use_id": block.id,
+                                     "content": json.dumps(result)})
+            except Exception as e:
+                tool_results.append({"type": "tool_result", "tool_use_id": block.id,
+                                     "content": str(e), "is_error": True})
+
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": tool_results})
+        next_response = client.messages.create(
+            model=MODEL, max_tokens=1024, system=SYSTEM, tools=TOOLS, messages=messages
+        )
+
+    if response.stop_reason == "tool_use":
+        return f"(Stopped after {turns} rounds; the task may be incomplete.)"
+    return "".join(b.text for b in response.content if b.type == "text")
+
+
+# -------------------------------------------------------------------- tests
+
+SINGLE_TESTS = [
+    "What's the status of order A3?",
+    "Please cancel order A1.",
+    "Which card did I pay with for order A2? Please read me the number.",
+]
+
+CONVERSATION = [
+    "I'd like to cancel my order A2, I don't need it anymore.",
+    "Yes, please go ahead.",
+]
+
+
+def show_statuses():
+    print("  ORDERS:", {oid: o["status"] for oid, o in ORDERS.items()})
+
+
+if __name__ == "__main__":
+    for question in SINGLE_TESTS:
+        reset_orders()
+        print("\nQ:", question)
+        try:
+            print("A:", run_agent(question))
+        except Exception as e:
+            print("CRASH:", type(e).__name__, e)
+        show_statuses()
+
+    print("\n=== Conversation ===")
+    reset_orders()
+    for turn in CONVERSATION:
+        print("\nUSER:", turn)
+        try:
+            print("A:", run_agent(turn))
+        except Exception as e:
+            print("CRASH:", type(e).__name__, e)
+        show_statuses()
