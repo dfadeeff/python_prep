@@ -237,5 +237,10 @@ if __name__ == "__main__":
     # show_bookings()
 
     # print(BOOKINGS)
-    print(check_availability("R2", "2026-12-15", "15:00", "17:00"))
-    print(check_availability("R2", "2026-12-15", "14:00", "14:20"))
+    for args in [("R2", "2026-12-15", "9:00", "10:00"),
+                 ("R9", "2026-12-15", "15:00", "16:00"),
+                 ("R2", "2026-12-15", "14:30", "15:30")]:
+        try:
+            print(check_availability(*args))
+        except ValueError as e:
+            print("ERR:", e)
