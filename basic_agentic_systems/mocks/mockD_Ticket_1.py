@@ -96,7 +96,7 @@ def list_rooms(min_capacity=None):
 
 
 def check_availability(room_id, date, start, end):
-    # TODO (Part 1)
+
     # validate (pattern C)
     if room_id not in ROOMS:
         raise ValueError(f"Unknown room '{room_id}'. Use list_rooms to see room ID")
