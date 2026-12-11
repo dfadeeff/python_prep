@@ -34,7 +34,7 @@ Rules: no AI tools. Docs, Google and Stack Overflow are fine.
 """
 
 import json
-
+import re
 import anthropic
 from dotenv import load_dotenv
 
@@ -73,6 +73,18 @@ def reset_bookings():
     BOOKINGS.extend(dict(b) for b in ORIGINAL_BOOKINGS)
 
 
+def _validate_slot(date, start, end):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+        raise ValueError(f"Invalid date '{date}'. Use YYYY-MM-DD, e.g. '2026-12-15'.")
+    for t in (start, end):
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", t):
+            raise ValueError(f"Invalid time '{t}'. Use 24h HH:MM with leading zero, e.g. '09:00'.")
+    if not (start < end):
+        raise ValueError(f"Start {start} must be before end {end}.")
+    if start < "08:00" or end > "20:00":
+        raise ValueError("Rooms can only be booked between 08:00 and 20:00.")
+
+
 # ---------------------------------------------------------------- tool code
 
 def list_rooms(min_capacity=None):
@@ -87,11 +99,9 @@ def check_availability(room_id, date, start, end):
     # TODO (Part 1)
     # validate (pattern C)
     if room_id not in ROOMS:
-        raise ValueError(f"Unkwown room '{room_id}'. Use list_rooms to see room ID")
-    if not (start < end):
-        raise ValueError(f"Start {start} must be before {end}")
-    if start < "08:00" or end > "20:00":
-        raise ValueError("Rooms are only between 8 and 20")
+        raise ValueError(f"Unknown room '{room_id}'. Use list_rooms to see room ID")
+
+    _validate_slot(date, start, end)
 
     # filter → collect (pattern B)
     conflicts = []
@@ -133,18 +143,18 @@ TOOLS = [
     {
         "name": "check_availability",
         "description": (
-            "Provide a function to return a dictionary with availability."
-            "Most importantly, start and end dates MUST be in the format HH:MM so that it can be compared directly"
-            "room id tells what is available inside bookings"
-            "Function applies filters and records all conflicts"
+            "Checks whether one meeting room is free for a time slot on a given date. "
+            "Returns available (true/false) and, if not free, the conflicting bookings with their times. "
+            "Does not check capacity: use list_rooms first to find rooms that are big enough. "
+            "Rooms can only be booked between 08:00 and 20:00."
         ),
         "input_schema": {
             "type": "object",
             "properties": {
-                "room_id": {"type": "string"},
-                "date": {"type": "string"},
-                "start": {"type": "string"},
-                "end": {"type": "string"},
+                "room_id": {"type": "string", "description": "Room ID from list_rooms, e.g. 'R2' (not the room name)."},
+                "date": {"type": "string", "description": "Date as YYYY-MM-DD, e.g. '2026-12-15'."},
+                "start": {"type": "string", "description": "Start time, 24h HH:MM with leading zero, e.g. '09:00'."},
+                "end": {"type": "string", "description": "End time, 24h HH:MM, later than start, e.g. '15:00'."},
             },
             "required": ["room_id", "date", "start", "end"],
         },
