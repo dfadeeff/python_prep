@@ -202,6 +202,8 @@ TOOL_FUNCTIONS = {
 
     "get_book": get_book,
     "search_books": search_books,
+    'checkout_book': checkout_book,
+
 }
 
 # --------------------------------------------------------- tool definitions
@@ -253,6 +255,30 @@ TOOLS = [
                 "book_id": {"type": "string", "description": "identifier for book_id, e.g. 'BK-101'"},
             },
             "required": ["book_id"]
+        },
+    },
+    {
+        "name": "checkout_book",
+        "description": (
+            "Checks out one book for one member and creates a loan due 14 days from today. "
+            "It checks itself that the member and book exist, a copy is free, and the member has "
+            "no overdue loans, fewer than 3 active loans and not this book already; otherwise it "
+            "fails with the reason. Returns loan_id, book_id, title and due date. "
+            "Only call it after the user has confirmed the book and their member ID."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "member_id": {
+                    "type": "string",
+                    "description": "Member ID given by the user, e.g. 'M-01'. Never guess it; ask if missing.",
+                },
+                "book_id": {
+                    "type": "string",
+                    "description": "Book ID from search_books or get_book, e.g. 'BK-101'.",
+                },
+            },
+            "required": ["member_id", "book_id"],
         },
     },
 ]
@@ -325,9 +351,7 @@ def show_loans():
 
 
 QUESTIONS = [
-    "Do you have anything by Le Guin?",
-    "Is Dune available right now?",
-    "What non-fiction can I borrow today?",
+    "I'm member M-01. Please check out The Left Hand of Darkness for me.",
 ]
 
 CONVERSATION = [
@@ -336,13 +360,16 @@ CONVERSATION = [
 ]
 
 if __name__ == "__main__":
-    # for question in QUESTIONS:
-    #     reset_loans()
-    #     print("\nQ:", question)
-    #     try:
-    #         print("A:", run_agent([{"role": "user", "content": question}]))
-    #     except Exception as e:
-    #         print("CRASH:", type(e).__name__, e)
+    for question in QUESTIONS:
+        reset_loans()
+        print("\nQ:", question)
+        try:
+            print("A:", run_agent([{"role": "user", "content": question}]))
+        except Exception as e:
+            print("CRASH:", type(e).__name__, e)
+
+    print("  LOANS:")
+    show_loans()
 
     # print("\n=== Conversation ===")
     # reset_loans()
@@ -358,20 +385,20 @@ if __name__ == "__main__":
     # print("  LOANS:")
     # show_loans()
 
-    reset_loans()
-    for args, expected in [
-        (("M-01", "BK-103"), "OK L-008, due 2026-12-28"),
-        (("M-01", "BK-103"), "ERR already has"),  # same again: now he has it
-        (("M-09", "BK-105"), "ERR unknown member"),
-        (("M-01", "BK-999"), "ERR unknown book"),
-        (("M-01", "BK-101"), "ERR already has"),
-        (("M-03", "BK-101"), "ERR limit 3"),
-        (("M-02", "BK-105"), "ERR overdue L-002"),
-        (("M-01", "BK-104"), "ERR no free copy"),
-    ]:
-        try:
-            got = f"OK {checkout_book(*args)}"
-        except ValueError as e:
-            got = f"ERR {e}"
-        print(args, "| expected:", expected, "\n    got:", got)
-    show_loans()  # expect exactly ONE new row: L-008 M-01 BK-103
+    # reset_loans()
+    # for args, expected in [
+    #     (("M-01", "BK-103"), "OK L-008, due 2026-12-28"),
+    #     (("M-01", "BK-103"), "ERR already has"),  # same again: now he has it
+    #     (("M-09", "BK-105"), "ERR unknown member"),
+    #     (("M-01", "BK-999"), "ERR unknown book"),
+    #     (("M-01", "BK-101"), "ERR already has"),
+    #     (("M-03", "BK-101"), "ERR limit 3"),
+    #     (("M-02", "BK-105"), "ERR overdue L-002"),
+    #     (("M-01", "BK-104"), "ERR no free copy"),
+    # ]:
+    #     try:
+    #         got = f"OK {checkout_book(*args)}"
+    #     except ValueError as e:
+    #         got = f"ERR {e}"
+    #     print(args, "| expected:", expected, "\n    got:", got)
+    # show_loans()  # expect exactly ONE new row: L-008 M-01 BK-103
