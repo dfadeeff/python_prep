@@ -202,6 +202,7 @@ TOOL_FUNCTIONS = {
 
     "get_book": get_book,
     "search_books": search_books,
+    "checkout_book": checkout_book,
 }
 
 # --------------------------------------------------------- tool definitions
@@ -336,13 +337,13 @@ CONVERSATION = [
 ]
 
 if __name__ == "__main__":
-    # for question in QUESTIONS:
-    #     reset_loans()
-    #     print("\nQ:", question)
-    #     try:
-    #         print("A:", run_agent([{"role": "user", "content": question}]))
-    #     except Exception as e:
-    #         print("CRASH:", type(e).__name__, e)
+    for question in QUESTIONS:
+        reset_loans()
+        print("\nQ:", question)
+        try:
+            print("A:", run_agent([{"role": "user", "content": question}]))
+        except Exception as e:
+            print("CRASH:", type(e).__name__, e)
 
     # print("\n=== Conversation ===")
     # reset_loans()
@@ -358,20 +359,20 @@ if __name__ == "__main__":
     # print("  LOANS:")
     # show_loans()
 
-    reset_loans()
-    for args, expected in [
-        (("M-01", "BK-103"), "OK L-008, due 2026-12-28"),
-        (("M-01", "BK-103"), "ERR already has"),  # same again: now he has it
-        (("M-09", "BK-105"), "ERR unknown member"),
-        (("M-01", "BK-999"), "ERR unknown book"),
-        (("M-01", "BK-101"), "ERR already has"),
-        (("M-03", "BK-101"), "ERR limit 3"),
-        (("M-02", "BK-105"), "ERR overdue L-002"),
-        (("M-01", "BK-104"), "ERR no free copy"),
-    ]:
-        try:
-            got = f"OK {checkout_book(*args)}"
-        except ValueError as e:
-            got = f"ERR {e}"
-        print(args, "| expected:", expected, "\n    got:", got)
-    show_loans()  # expect exactly ONE new row: L-008 M-01 BK-103
+    # reset_loans()
+    # for args, expected in [
+    #     (("M-01", "BK-103"), "OK L-008, due 2026-12-28"),
+    #     (("M-01", "BK-103"), "ERR already has"),  # same again: now he has it
+    #     (("M-09", "BK-105"), "ERR unknown member"),
+    #     (("M-01", "BK-999"), "ERR unknown book"),
+    #     (("M-01", "BK-101"), "ERR already has"),
+    #     (("M-03", "BK-101"), "ERR limit 3"),
+    #     (("M-02", "BK-105"), "ERR overdue L-002"),
+    #     (("M-01", "BK-104"), "ERR no free copy"),
+    # ]:
+    #     try:
+    #         got = f"OK {checkout_book(*args)}"
+    #     except ValueError as e:
+    #         got = f"ERR {e}"
+    #     print(args, "| expected:", expected, "\n    got:", got)
+    # show_loans()  # expect exactly ONE new row: L-008 M-01 BK-103
