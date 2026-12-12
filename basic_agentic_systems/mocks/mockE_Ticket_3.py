@@ -365,46 +365,29 @@ CONVERSATION = [
     "Yes, please check it out for me.",
 ]
 
+TESTS = {
+    "confirm then book": [
+        "I'm member M-01. Please check out The Left Hand of Darkness for me.",
+        "Yes, please.",
+    ],
+    "missing member ID": [
+        "Check out Dune for me.",
+    ],
+}
+
 if __name__ == "__main__":
-    for question in QUESTIONS:
+
+    for name, turns in TESTS.items():
+        print(f"\n=== {name} ===")
         reset_loans()
-        print("\nQ:", question)
-        try:
-            print("A:", run_agent([{"role": "user", "content": question}]))
-        except Exception as e:
-            print("CRASH:", type(e).__name__, e)
-
-    print("  LOANS:")
-    show_loans()
-
-    # print("\n=== Conversation ===")
-    # reset_loans()
-    # messages = []
-    # for turn in CONVERSATION:
-    #     print("\nUSER:", turn)
-    #     messages.append({"role": "user", "content": turn})
-    #     try:
-    #         print("A:", run_agent(messages))
-    #     except Exception as e:
-    #         print("CRASH:", type(e).__name__, e)
-    #         break
-    # print("  LOANS:")
-    # show_loans()
-
-    # reset_loans()
-    # for args, expected in [
-    #     (("M-01", "BK-103"), "OK L-008, due 2026-12-28"),
-    #     (("M-01", "BK-103"), "ERR already has"),  # same again: now he has it
-    #     (("M-09", "BK-105"), "ERR unknown member"),
-    #     (("M-01", "BK-999"), "ERR unknown book"),
-    #     (("M-01", "BK-101"), "ERR already has"),
-    #     (("M-03", "BK-101"), "ERR limit 3"),
-    #     (("M-02", "BK-105"), "ERR overdue L-002"),
-    #     (("M-01", "BK-104"), "ERR no free copy"),
-    # ]:
-    #     try:
-    #         got = f"OK {checkout_book(*args)}"
-    #     except ValueError as e:
-    #         got = f"ERR {e}"
-    #     print(args, "| expected:", expected, "\n    got:", got)
-    # show_loans()  # expect exactly ONE new row: L-008 M-01 BK-103
+        messages = []  # one conversation = one list
+        for turn in turns:
+            print("\nUSER:", turn)
+            messages.append({"role": "user", "content": turn})
+            try:
+                print("A:", run_agent(messages))
+            except Exception as e:
+                print("CRASH:", type(e).__name__, e)
+                break
+        print("  LOANS:")
+        show_loans()
