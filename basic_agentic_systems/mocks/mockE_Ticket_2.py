@@ -51,7 +51,6 @@ Talk through your decisions as you go.
 
 Rules: no AI tools. Docs, Google and Stack Overflow are fine.
 """
-import copy
 import json
 from datetime import date, timedelta
 
