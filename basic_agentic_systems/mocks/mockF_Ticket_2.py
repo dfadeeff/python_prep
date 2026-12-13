@@ -104,8 +104,31 @@ def list_classes(day=None, only_free=True):
         return reduced_list
     return all_flattened_classes
 
+def book_class(member_id, class_id):
+    # CHECK: SELECT 1 FROM members WHERE id = ?   → else stop
+    if member_id not in MEMBERS:
+        raise ValueError(f"Unknown member '{member_id}'. Member IDs look like 'M-1'; ask the member for theirs.")
+    # CHECK: SELECT 1 FROM CLASSES WHERE id = ?   → else stop
+    if class_id not in CLASSES:
+        raise ValueError(f"Unknown class '{class_id}'. Class IDs look like 'C-1'; ask the member for their class.")
 
-TOOL_FUNCTIONS = {"get_class": get_class, "list_classes": list_classes}
+    # CHECK: NOT EXISTS (SELECT 1 FROM bookings WHERE member_id = ? AND class_id = ?)
+    for b in BOOKINGS:
+        if b["member_id"] == member_id and b["class_id"] == class_id:
+            raise ValueError(f"{member_id} is already booked into {class_id}.")
+
+    # CHECK: capacity − (SELECT COUNT( *) FROM bookings WHERE class_id = ?) > 0
+    if _spots_left(class_id) < 1:
+        raise ValueError(f"{class_id} is full; use list_classes to find a class with space.")
+
+
+
+    # INSERT INTO bookings (member_id, class_id) VALUES (?, ?)
+    BOOKINGS.append({"member_id": member_id, "class_id": class_id})
+    return {"class_id": class_id, **CLASSES[class_id], "member_id": member_id}
+
+
+TOOL_FUNCTIONS = {"get_class": get_class, "list_classes": list_classes, "book_class": book_class}
 
 # --------------------------------------------------------- tool definitions
 TOOLS = [
@@ -138,6 +161,26 @@ TOOLS = [
                 }
             },
             "required": [],
+        },
+    },
+{
+        "name": "book_class",
+        "description": (
+            "Books one member into one class. "
+            "It checks itself that the member and class exist, the member isn't already in that class "
+            "and there is a free spot; otherwise it fails with the reason. "
+            "Returns the booked class (class_id, name, day, time) and member_id. "
+            "Call it only when you have both the member ID and the class ID."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "member_id": {"type": "string",
+                              "description": "Member ID, e.g. 'M-1'. Never guess it; ask the member if missing."},
+                "class_id": {"type": "string",
+                             "description": "Class ID from list_classes, e.g. 'C-3'."},
+            },
+            "required": ["class_id", "member_id"],
         },
     },
 ]
@@ -176,7 +219,18 @@ def show_bookings():
         print(f"    {b['member_id']}  {b['class_id']}")
 
 
+TESTS = [("M-9", "C-1"), ("M-1", "C-9"), ("M-1", "C-1"), ("M-1", "C-2"), ("M-1", "C-3")]
+
 if __name__ == "__main__":
-    #messages = [{"role": "user", "content": "What's on Monday?"}]
-    messages = [{"role": "user", "content": "What classes do you have this week?"}]
+
+    # messages = [{"role": "user", "content": "What classes do you have this week?"}]
+    # print(run_agent(messages))
+    # for args in TESTS:
+    #     try:
+    #         print(args, book_class(*args))
+    #     except ValueError as e:
+    #         print(args, "ERR", e)
+    messages = [{"role": "user", "content": "I'm member M-1. Book me into Wednesday yoga."}]
     print(run_agent(messages))
+    show_bookings()
+
