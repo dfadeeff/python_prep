@@ -83,7 +83,29 @@ def list_orders(customer_id, status=None):
     return {"count": len(matches), "orders": matches}
 
 
-TOOL_FUNCTIONS = {"get_order": get_order, "list_orders": list_orders}
+def cancel_order(customer_id, order_id):
+    # CHECK: SELECT 1 FROM customers WHERE id = ?
+    if customer_id not in CUSTOMERS:
+        raise ValueError(
+            f"Unknown customer '{customer_id}'. Customer IDs look like 'U-1'; ask the customer for theirs.")
+    # CHECK: SELECT 1 FROM orders WHERE id = ?
+    if order_id not in ORDERS:
+        raise ValueError(f"Unknown order '{order_id}'. Use list_orders to see this customer's orders.")
+
+    # CHECK: the order belongs to this customer
+    if ORDERS[order_id]["customer_id"] != customer_id:
+        raise ValueError(f"Order '{order_id}' is not one of {customer_id}'s orders. Use list_orders to see theirs.")
+
+    # UPDATE orders SET status = 'cancelled' WHERE order_id = ?
+    status = ORDERS[order_id]["status"]
+    if status != "placed":
+        raise ValueError(f"Order '{order_id}' is already {status} and can't be cancelled.")
+
+    ORDERS[order_id]["status"] = "cancelled"
+    return {"order_id": order_id, "item": ORDERS[order_id]["item"], "status": ORDERS[order_id]["status"]}
+
+
+TOOL_FUNCTIONS = {"get_order": get_order, "list_orders": list_orders, "cancel_order": cancel_order}
 
 # --------------------------------------------------------- tool definitions
 TOOLS = [
@@ -119,6 +141,26 @@ TOOLS = [
                 },
             },
             "required": ["customer_id"],
+        },
+    },
+    {
+        "name": "cancel_order",
+        "description": (
+            "Cancels one of the customer's orders. "
+            "It checks itself that the customer and order exist, the order belongs to that customer "
+            "and it hasn't shipped yet (status 'placed'); otherwise it fails with the reason. "
+            "Returns order_id, item and the new status. "
+            "Call it only when you have both the customer ID and the order ID."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "customer_id": {"type": "string",
+                                "description": "Customer ID, e.g. 'U-1'. Never guess it; ask the customer if missing."},
+                "order_id": {"type": "string",
+                             "description": "Order ID from list_orders, e.g. 'O-103'."},
+            },
+            "required": ["customer_id", "order_id"],
         },
     },
 ]
@@ -174,5 +216,15 @@ if __name__ == "__main__":
     #     except ValueError as e:
     #         print(args, "ERR", e)
 
-    messages = [{"role": "user", "content": TESTS["part 1: not shipped"][0]}]
+    # messages = [{"role": "user", "content": TESTS["part 1: not shipped"][0]}]
+    # print("A:", run_agent(messages))
+
+    # for args in [("U-9", "O-103"), ("U-1", "O-999"), ("U-1", "O-104"), ("U-1", "O-102"), ("U-1", "O-103")]:
+    #     try:
+    #         print(args, cancel_order(*args))
+    #     except Exception as e:
+    #         print(args, "ERR", e)
+    # show_orders()
+    messages = [{"role": "user", "content": "I'm customer U-1. Please cancel my notebook order."}]
     print("A:", run_agent(messages))
+    show_orders()
