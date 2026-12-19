@@ -1,0 +1,125 @@
+"""
+MOCK H: Event ticket desk                                  Time box: 45 minutes
+=============================================================================
+A small agent helps customers find events and buy tickets. It has one tool
+(get_event) but NO agent loop yet. Work through the parts in order.
+
+  Part 1 - The loop (~12 min)
+    Write run_agent(messages) from scratch. It must:
+    - call the model with SYSTEM, TOOLS and the whole conversation
+    - while the model asks for tools: run EVERY requested tool, turn each
+      result (or exception) into a tool_result, send them all back, ask again
+    - stop after MAX_ROUNDS
+    - append the final answer to messages and return its text
+    Test with TESTS["part 1"]: one tool call, two parallel calls, a tool error.
+
+    YOUR CALL:  → Pattern: ___   Lever: ___   Key words: ___
+
+  Part 2 - Read tool (~10 min)
+    Customers ask "What's on?" or "Anything under 20 euros?".
+    Add list_events: all events, optionally only up to a maximum price.
+    Each event shows its ID, name, day, price and seats_left.
+
+    YOUR CALL:  list_events → Pattern: ___   Lever: ___   Key words: ___
+
+  Part 3 - Write tool (~12 min)
+    Add buy_ticket(customer_id, event_id). Only sell if the customer exists,
+    the event exists, there is a seat left and the customer has fewer than
+    2 tickets for that event. Create the ticket and return its ID and the event.
+
+    YOUR CALL:  buy_ticket → Pattern: ___   Lever: ___   Key words: ___
+
+  Part 4 - Prompt (~5 min)
+    Ask for the customer ID when it's missing; never buy without confirmation.
+
+    YOUR CALL:  → Pattern: ___   Lever: ___   Key words: ___
+
+  Discussion: what would you change before real customers use this?
+"""
+import json
+
+import anthropic
+from dotenv import load_dotenv
+
+load_dotenv()
+client = anthropic.Anthropic()
+MODEL = "claude-sonnet-5-5"
+MAX_TOKENS = 1024
+MAX_ROUNDS = 6
+MAX_PER_CUSTOMER = 2
+
+SYSTEM = "You are a ticket desk assistant for a small venue."
+
+# ---------------------------------------------------------------- data
+CUSTOMERS = {"U-1": "Anna", "U-2": "Ben", "U-3": "Cara"}
+
+EVENTS = {
+    "E-1": {"name": "Jazz Night", "day": "Fri", "price": 25.0, "capacity": 3},
+    "E-2": {"name": "Comedy Show", "day": "Sat", "price": 18.0, "capacity": 2},
+    "E-3": {"name": "Rock Concert", "day": "Sat", "price": 45.0, "capacity": 4},
+    "E-4": {"name": "Poetry Slam", "day": "Sun", "price": 10.0, "capacity": 2},
+}
+
+ORIGINAL_TICKETS = [
+    {"ticket_id": "T-001", "customer_id": "U-1", "event_id": "E-1"},
+    {"ticket_id": "T-002", "customer_id": "U-2", "event_id": "E-1"},
+    {"ticket_id": "T-003", "customer_id": "U-2", "event_id": "E-2"},
+    {"ticket_id": "T-004", "customer_id": "U-3", "event_id": "E-2"},
+    {"ticket_id": "T-005", "customer_id": "U-1", "event_id": "E-3"},
+    {"ticket_id": "T-006", "customer_id": "U-1", "event_id": "E-3"},
+]
+TICKETS = [dict(t) for t in ORIGINAL_TICKETS]
+
+
+def reset_tickets():
+    TICKETS.clear()
+    TICKETS.extend(dict(t) for t in ORIGINAL_TICKETS)
+
+
+# ---------------------------------------------------------------- tool code
+def get_event(event_id):
+    return {"event_id": event_id, **EVENTS[event_id]}
+
+
+TOOL_FUNCTIONS = {"get_event": get_event}
+
+# --------------------------------------------------------- tool definitions
+TOOLS = [
+    {
+        "name": "get_event",
+        "description": "Gets one event by ID: name, day, price and capacity.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"event_id": {"type": "string", "description": "Event ID, e.g. 'E-1'."}},
+            "required": ["event_id"],
+        },
+    },
+]
+
+
+# --------------------------------------------------------------- agent loop
+def run_agent(messages):
+    """Runs one user turn. `messages` is the whole conversation, updated in place."""
+    raise NotImplementedError("Part 1: write the loop")
+
+
+# -------------------------------------------------------------------- tests
+def show_tickets():
+    for t in TICKETS:
+        print(f"    {t['ticket_id']}  {t['customer_id']}  {t['event_id']}")
+
+
+TESTS = {
+    "part 1": [
+        "What is event E-1?",               # one tool call
+        "Compare events E-1 and E-3.",      # two parallel tool calls
+        "What is event E-9?",               # the tool raises -> must not crash
+    ],
+    "part 2": ["Anything under 20 euros?"],
+}
+
+if __name__ == "__main__":
+    for question in TESTS["part 1"]:
+        print("\nUSER:", question)
+        messages = [{"role": "user", "content": question}]
+        print("A:", run_agent(messages))
