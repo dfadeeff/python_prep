@@ -212,9 +212,18 @@ def run_agent(messages):
         for block in response.content:
             if block.type != "tool_use":
                 continue
+
+            # ── IN: what the model asked for ────────────────────────────────
+            #    block.name  = "buy_ticket"                          ← WHICH tool
+            #    block.input = {"customer_id": "U-3", "event_id": "E-1"}   ← WITH WHAT
+            #    block.id    = "toolu_01ABC"                         ← WHICH CALL (a receipt number)
             print(f"  round {rounds}: {block.name} {block.input}")
             try:
                 output = TOOL_FUNCTIONS[block.name](**block.input)
+                #        └── name → function ──┘ └── input → kwargs ──┘
+                #        output = {"ticket_id": "T-007", "event_id": "E-1", "name": "Jazz Night"}
+
+                # ── OUT: the answer, stapled to the same receipt number ─────
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": json.dumps(output)})
             except Exception as e:
                 results.append({"type": "tool_result", "tool_use_id": block.id,
